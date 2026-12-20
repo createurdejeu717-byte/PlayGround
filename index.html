@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Downtown Jam</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10151b;font-family:Impact,"Arial Black",sans-serif}canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;inset:0;pointer-events:none;color:#fff;text-shadow:3px 3px 0 #111}#top{display:flex;justify-content:space-between;align-items:flex-start;padding:18px 24px}.score{font-size:34px;letter-spacing:1px}.label{font-size:11px;color:#e9dc4a;letter-spacing:3px}.time{font-size:44px;text-align:right}.combo{position:absolute;left:24px;bottom:70px;font-size:48px;color:#f3df36}.trick{position:absolute;left:24px;bottom:116px;font-size:22px;color:#fff}.goal{position:absolute;right:24px;bottom:75px;text-align:right;font-size:17px;color:#ddd}.goal b{color:#f3df36}
+#start,#end{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:linear-gradient(90deg,rgba(8,12,16,.92),rgba(8,12,16,.45));color:#fff;pointer-events:auto}#start h1{font-size:clamp(48px,9vw,112px);line-height:.82;margin:0;transform:rotate(-3deg);text-transform:uppercase;text-shadow:5px 5px 0 #f3df36;color:#fff}#start h1 span{display:block;color:#f3df36;text-shadow:5px 5px 0 #111}#start p{font-family:Arial,sans-serif;font-weight:700;letter-spacing:2px}.btn{border:0;background:#f3df36;color:#111;font-family:Impact,sans-serif;font-size:24px;padding:14px 34px;transform:skew(-8deg);cursor:pointer;box-shadow:7px 7px 0 #111}.controls{position:absolute;bottom:22px;font-family:Arial,sans-serif;font-size:12px;font-weight:bold;color:#cdd0d2}.hidden{display:none!important}
+#touch{position:absolute;inset:auto 0 12px 0;display:none;justify-content:space-between;padding:0 16px;pointer-events:none}#touch div{display:flex;gap:10px}.tc{width:58px;height:58px;border:2px solid rgba(255,255,255,.7);border-radius:50%;background:rgba(10,15,20,.4);color:#fff;font-family:Arial;font-weight:bold;font-size:18px;pointer-events:auto;touch-action:none}
+@media(max-width:800px),(pointer:coarse){#touch{display:flex}.controls{display:none}.goal{display:none}.combo{bottom:82px}.trick{bottom:128px}.score{font-size:26px}.time{font-size:36px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="top"><div><div class="label">SCORE</div><div class="score" id="score">000000</div></div><div><div class="label">TIME</div><div class="time" id="time">2:00</div></div></div><div class="trick" id="trick"></div><div class="combo" id="combo"></div><div class="goal">PRO GOAL <b id="goal">250,000</b></div></div>
+<div id="start"><h1>Downtown<span>Jam</span></h1><p>2-MINUTE TRICK RUN</p><button class="btn" id="play">DROP IN</button><div class="controls">WASD / ARROWS — RIDE &nbsp;&nbsp; SPACE — OLLIE &nbsp;&nbsp; J/K — FLIP &nbsp;&nbsp; L — GRIND</div></div>
+<div id="end" class="hidden"><h1 style="font-size:64px">RUN OVER</h1><p id="final" style="font-size:22px"></p><button class="btn" id="again">SKATE AGAIN</button></div>
+<div id="touch"><div><button class="tc" data-key="left">◀</button><button class="tc" data-key="right">▶</button></div><div><button class="tc" data-key="grind">G</button><button class="tc" data-key="kick">K</button><button class="tc" data-key="ollie">↑</button></div></div>
+<script>
+(()=>{const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');let W,H,DPR,keys={},playing=false,ended=false,last=0,t0=0,runTime=120,score=0,combo=1,comboScore=0,trickTime=0,flipping=0,grinding=false,particles=[];
+let sk={x:0,y:0,z:1,vx:0,vz:0,vy:0,air:false,angle:0,grind:false};
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}addEventListener('resize',resize);resize();
+function project(x,y,z){const camX=sk.x*.55,camZ=sk.z-15;let rx=x-camX,rz=z-camZ;const a=-sk.angle;let px=rx*Math.cos(a)-rz*Math.sin(a);let pz=rx*Math.sin(a)+rz*Math.cos(a);let f=420/(pz+22);return [W/2+px*f,H*.64-(y-sk.y)*f-pz*.0]}
+function groundY(x,z){let y=0;if(z>18&&z<26&&x>-12&&x<12)y=Math.max(y,(12-Math.abs(z-22))*0.12);if(z<-20&&z>-28&&x>-10&&x<10)y=Math.max(y,(8-Math.abs(z+24))*0.15);return y}
+function poly(points,fill,stroke){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke()}}
+function drawRamp(cx,cz,w,d,h,color){let p=[project(cx-w/2,0,cz-d/2),project(cx-w/2,h,cz-d/2),project(cx+w/2,h,cz-d/2),project(cx+w/2,0,cz-d/2)];poly(p,color);poly([project(cx-w/2,0,cz-d/2),project(cx-w/2,0,cz+d/2),project(cx+w/2,0,cz+d/2),project(cx+w/2,0,cz-d/2)],'#777b7e');}
+function draw(){ctx.fillStyle='#9db1b8';ctx.fillRect(0,0,W,H);ctx.fillStyle='#b9c8a5';ctx.fillRect(0,0,W,H*.19);
+// horizon skyline
+for(let i=-12;i<13;i++){let x=i*90+((sk.z*.4)%90);ctx.fillStyle=i%2?'#718087':'#66757c';ctx.fillRect(W/2+x-W*.2,H*.27-35-(Math.abs(i)%4)*18,55,70+(Math.abs(i)%4)*18)}
+// road/park ground
+let g1=project(-55,0,-55),g2=project(55,0,-55),g3=project(55,0,55),g4=project(-55,0,55);poly([g1,g2,g3,g4],'#8d9494','#70777a');
+for(let z=-50;z<50;z+=5){poly([project(-55,0.01,z),project(55,0.01,z),project(55,0.01,z+4.7),project(-55,0.01,z+4.7)],(z/5)%2?'#929896':'#898f8f')}
+// rails
+[[-14,-8,14,-8],[14,8,26,8],[-26,-28,-10,-28]].forEach(r=>{let a=project(r[0],1,r[1]),b=project(r[2],1,r[3]);ctx.strokeStyle='#cfd3d1';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();ctx.strokeStyle='#5d6262';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(a[0],a[1]+3);ctx.lineTo(b[0],b[1]+3);ctx.stroke()});
+// obstacles and ramps
+for(let i=-2;i<=2;i++)drawRamp(i*18,22,10,7,2.8,i%2?'#b64d3c':'#e0b54b');
+drawRamp(-18,-24,14,8,3.2,'#4e88a5');drawRamp(18,-24,14,8,3.2,'#4e88a5');
+// pyramid ledges
+let ledges=[[-8,-5,5,2],[8,5,5,2],[0,-34,7,2],[27,-8,5,2]];ledges.forEach(q=>{let p1=project(q[0]-q[2],q[3],q[1]-q[2]),p2=project(q[0]+q[2],q[3],q[1]-q[2]),p3=project(q[0]+q[2],q[3],q[1]+q[2]),p4=project(q[0]-q[2],q[3],q[1]+q[2]);poly([p1,p2,p3,p4],'#d1d0c5');poly([p4,p3,project(q[0]+q[2],0,q[1]+q[2]),project(q[0]-q[2],0,q[1]+q[2])],'#777d7a')});
+// skater
+let p=project(sk.x,sk.y+1.2,sk.z),scale=Math.max(.55,420/(sk.z-SkcamZ()+22)/16||1);if(!playing&&!ended){};
+ctx.save();ctx.translate(p[0],p[1]);ctx.rotate(sk.angle*.18);ctx.scale(scale,scale);if(flipping)ctx.rotate(flipping*.08*Math.PI);ctx.fillStyle='#20262b';ctx.fillRect(-4,11,8,3);ctx.fillRect(-4,-12,8,3);ctx.fillStyle='#f3df36';ctx.beginPath();ctx.ellipse(0,0,5,7,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#171b1f';ctx.fillRect(-3,-9,6,5);ctx.strokeStyle='#d69b75';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-2,-5);ctx.lineTo(-7,-12);ctx.moveTo(2,-5);ctx.lineTo(7,-12);ctx.stroke();ctx.restore();
+// particles
+particles.forEach(q=>{let pp=project(q.x,q.y,q.z);ctx.globalAlpha=q.life;ctx.fillStyle=q.c;ctx.fillRect(pp[0],pp[1],3,3)});ctx.globalAlpha=1;
+requestAnimationFrame(draw)}
+function SkcamZ(){return sk.z-15} 
+function ollie(){if(!playing||sk.air||ended)return;sk.vy=13;sk.air=true;trickName('OLLIE',500)}
+function kick(){if(!playing)return;if(sk.air){flipping+=1;trickName(flipping%2?'KICKFLIP':'KICKFLIP 360',750)}else ollie()}
+function grind(){if(!playing)return;const nearRail=(Math.abs(sk.z+8)<4&&Math.abs(sk.x+14)<14)||(Math.abs(sk.z-8)<4&&Math.abs(sk.x-14)<14)||(Math.abs(sk.z+28)<4&&Math.abs(sk.x+18)<12)||(Math.abs(sk.z+28)<4&&Math.abs(sk.x-18)<12);if(sk.air&&nearRail){sk.grind=true;grinding=true;sk.vy=0;sk.y=1.2;trickName('50-50 GRIND',900)}}
+function trickName(name,pts){document.getElementById('trick').textContent=name;trickTime=1.3;comboScore+=pts;if(!comboStarted)combo=1;comboStarted=true;score+=pts*combo;document.getElementById('combo').textContent='×'+combo}
+let comboStarted=false;
+function update(dt){if(!playing)return;let sec=(performance.now()-t0)/1000,remain=Math.max(0,runTime-sec);document.getElementById('time').textContent=Math.floor(remain/60)+':'+String(Math.ceil(remain%60)).padStart(2,'0');if(remain<=0){endRun();return}document.getElementById('score').textContent=String(score).padStart(6,'0');
+let speed=22;let acc=38;if(keys.ArrowLeft||keys.KeyA||keys.left)sk.angle+=dt*2;if(keys.ArrowRight||keys.KeyD||keys.right)sk.angle-=dt*2;if(keys.ArrowUp||keys.KeyW||keys.up){sk.vx+=Math.sin(-sk.angle)*acc*dt;sk.vz-=Math.cos(sk.angle)*acc*dt}if(keys.ArrowDown||keys.KeyS||keys.down){sk.vx*=.96;sk.vz*=.96}sk.vx*=.985;sk.vz*=.985;sk.x+=sk.vx*dt;sk.z+=sk.vz*dt;sk.x=Math.max(-48,Math.min(48,sk.x));sk.z=Math.max(-48,Math.min(48,sk.z));
+if(sk.air||sk.y>0){sk.vy-=28*dt;sk.y+=sk.vy*dt;if(sk.y<=groundY(sk.x,sk.z)){sk.y=groundY(sk.x,sk.z);sk.vy=0;sk.air=false;if(flipping){score+=250*flipping;flipping=0}}}else sk.y=groundY(sk.x,sk.z);
+if(sk.grind){if(!keys.KeyL&&!keys.grind)sk.grind=false} 
+trickTime-=dt;if(trickTime<=0)document.getElementById('trick').textContent='';
+if(Math.random()<.18){particles.push({x:sk.x+(Math.random()-.5)*3,y:.2,z:sk.z+(Math.random()-.5)*3,life:.5,c:'#e2dfd1'})}particles.forEach(q=>q.life-=dt*1.5);particles=particles.filter(q=>q.life>0);
+requestAnimationFrame(loop)}
+function loop(now){let dt=Math.min(.033,(now-last)/1000||0);last=now;update(dt)}
+function start(){document.getElementById('start').classList.add('hidden');document.getElementById('end').classList.add('hidden');playing=true;ended=false;score=0;combo=1;comboStarted=false;sk={x:0,y:0,z:1,vx:0,vz:0,vy:0,air:false,angle:0,grind:false};t0=performance.now();last=t0;loop(last)}
+function endRun(){playing=false;ended=true;document.getElementById('end').classList.remove('hidden');document.getElementById('final').textContent='Final Score: '+score.toLocaleString();}
+document.getElementById('play').onclick=start;document.getElementById('again').onclick=start;
+addEventListener('keydown',e=>{keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventEvent; if(e.code==='Space')ollie();if(e.code==='KeyJ'||e.code==='KeyK')kick();if(e.code==='KeyL')grind()});
+addEventListener('keyup',e=>keys[e.code]=false);
+document.querySelectorAll('.tc').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true;if(k==='ollie')ollie();if(k==='kick')kick();if(k==='grind')grind()});b.addEventListener('pointerup',()=>keys[k]=false);b.addEventListener('pointercancel',()=>keys[k]=false)});draw();
+})();
+</script>
+</body>
+</html>
