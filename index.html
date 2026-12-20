@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Clanforge — Village Rush</title>
+  <style>
+    html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#5dbd52;font-family:Arial Rounded MT Bold,system-ui,sans-serif;user-select:none}
+    canvas{display:block;width:100%;height:100%;cursor:crosshair}
+    #hud{position:fixed;inset:0;pointer-events:none;color:white;text-shadow:0 2px 2px #000}
+    .topbar{position:absolute;top:10px;left:12px;right:12px;height:58px;display:flex;justify-content:space-between;align-items:flex-start}
+    .resources{display:flex;gap:8px}.pill{height:48px;min-width:150px;padding:6px 12px 5px 54px;border:3px solid #5d3822;border-radius:16px;background:linear-gradient(#766d3a,#3e351e);box-shadow:0 4px 0 #251911,inset 0 2px #aaa66a;position:relative;font-size:19px;font-weight:900}.pill small{display:block;font-size:10px;color:#ffe78a}.gem .orb{background:#ef52ce}.orb{position:absolute;left:-8px;top:-5px;width:50px;height:50px;border-radius:50%;border:3px solid #fff;box-shadow:0 3px 5px #000,inset 0 5px #fff8;background:#f0c24a}.orb:after{content:'◆';position:absolute;inset:0;text-align:center;line-height:44px;font-size:27px;color:#fff;text-shadow:0 2px #9a7415}
+    .profile{display:flex;align-items:center;background:#443d34;border:3px solid #24190f;border-radius:12px;padding:5px 10px 5px 5px;height:44px;gap:8px}.avatar{width:42px;height:42px;border-radius:8px;border:2px solid #d7b96b;background:linear-gradient(135deg,#9bd7ff 30%,#426c45 31%)}.profile b{font-size:15px}.profile span{display:block;color:#ffe67a;font-size:11px}
+    #shop{position:absolute;left:12px;bottom:12px;display:flex;gap:8px;pointer-events:auto}.action{width:76px;height:76px;border:4px solid #573923;border-radius:18px;background:linear-gradient(#caa95c,#806232);box-shadow:0 5px 0 #382416,inset 0 3px #fff5;color:white;text-align:center;text-shadow:0 2px #000;font-weight:900;font-size:12px;cursor:pointer}.action:active{transform:translateY(3px);box-shadow:0 2px 0 #382416}.action .icon{display:block;font-size:34px;line-height:38px;filter:drop-shadow(0 2px #000)}
+    #attack{position:absolute;right:18px;bottom:18px;width:105px;height:105px;border-radius:50%;border:6px solid #7d2018;background:radial-gradient(circle at 35% 28%,#ff7d48,#ca2b24 65%,#7e160f);box-shadow:0 7px 0 #43110d,inset 0 4px #ffb18e;pointer-events:auto;text-align:center;font-size:20px;font-weight:1000;line-height:93px;cursor:pointer}#attack:active{transform:translateY(4px);box-shadow:0 3px 0 #43110d}
+    #troops{position:absolute;right:145px;bottom:20px;display:flex;gap:7px;pointer-events:auto}.troop{width:58px;height:58px;border:3px solid #4f351e;border-radius:50%;background:linear-gradient(#ffe27b,#bd7927);box-shadow:0 4px #382416;font-size:31px;line-height:54px;text-align:center;cursor:pointer}.troop.sel{outline:4px solid white}.troop small{position:absolute;margin:-8px 0 0 35px;width:22px;height:22px;border:2px solid white;border-radius:50%;background:#4b8c29;font-size:12px;line-height:22px;color:white;text-shadow:none}
+    #banner{position:absolute;top:84px;left:50%;transform:translateX(-50%);background:#3a3028cc;border:3px solid #9d7d53;border-radius:12px;padding:8px 18px;font-size:14px;display:none}.damage{position:absolute;right:18px;top:82px;color:#fff;font-size:24px;font-weight:900;text-shadow:0 3px #000;text-align:right}.damage b{display:block;color:#ffe34d;font-size:34px}
+    #modal{position:absolute;inset:0;background:#192017aa;display:none;align-items:center;justify-content:center;pointer-events:auto}.panel{width:min(520px,calc(100% - 30px));border:5px solid #5d3a22;border-radius:20px;background:linear-gradient(#eee1b5,#b99962);box-shadow:0 12px #382416;color:#332618;text-shadow:none;padding:18px;text-align:center}.panel h2{margin:0 0 10px}.buildrow{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.buildcard{border:3px solid #60462f;border-radius:12px;background:#fff1ca;padding:8px;cursor:pointer}.buildcard:hover{background:#ffe47d}.buildcard i{display:block;font-size:43px;font-style:normal}.buildcard b{display:block}.buildcard span{color:#8a4d21;font-size:12px}
+    #raidHUD{display:none}.starbar{position:absolute;left:50%;top:78px;transform:translateX(-50%);font-size:30px;letter-spacing:5px;color:#4b402d}.endpanel{width:min(420px,calc(100% - 30px));border:5px solid #5d3a22;border-radius:20px;background:linear-gradient(#f4dda1,#a98a55);box-shadow:0 12px #382416;color:#332618;text-shadow:none;padding:20px;text-align:center}.endpanel h1{margin:5px}.endpanel button{border:3px solid #3d6828;border-radius:10px;background:#69b93d;color:white;font-weight:bold;padding:12px 30px;font-size:18px;text-shadow:0 2px #000;cursor:pointer}
+  </style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div class="topbar">
+    <div class="resources"><div class="pill"><div class="orb"></div><small>GOLD</small><span id="gold">2 450</span></div><div class="pill gem"><div class="orb"></div><small>GEMS</small><span id="gems">18</span></div></div>
+    <div class="profile"><div class="avatar"></div><div><b>Chief Rowan</b><span>Clan: Stone Wolves</span></div></div>
+  </div>
+  <div id="banner">Tap on the village to place a building</div>
+  <div id="villageHUD">
+    <div id="shop">
+      <button class="action" id="buildBtn"><span class="icon">🏗️</span>BUILD</button>
+      <button class="action" id="shopBtn"><span class="icon">🛡️</span>DEFENSES</button>
+      <button class="action" id="mapBtn"><span class="icon">🗺️</span>MAP</button>
+    </div>
+    <button id="attack">FIND RAID</button>
+  </div>
+  <div id="raidHUD"><div class="damage"><small>DAMAGE</small><b id="damage">0%</b></div><div class="starbar" id="stars">☆ ☆ ☆</div><div id="troops"><button class="troop sel" data-i="0">🧔<small id="n0">8</small></button><button class="troop" data-i="1">🐗<small id="n1">4</small></button><button class="troop" data-i="2">🏹<small id="n2">5</small></button></div></div>
+  <div id="modal"><div class="panel"><h2>Build menu</h2><div class="buildrow" id="buildrow"></div></div></div>
+</div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+let W=innerWidth,H=innerHeight,DPR=Math.min(devicePixelRatio||1,2),mode='village',selected=-1,placing=null,drag={};
+function resize(){W=innerWidth;H=innerHeight;c.width=W*DPR;c.height=H*DPR;c.style.width=W+'px';c.style.height=H+'px';x.setTransform(DPR,0,0,DPR,0,0)}addEventListener('resize',resize);resize();
+const buildings=[{x:-210,y:-20,t:'town',level:7},{x:-20,y:-80,t:'mine'},{x:130,y:-30,t:'mine'},{x:-120,y:90,t:'tower'},{x:110,y:110,t:'tower'},{x:-250,y:130,t:'wall'},{x:-300,y:40,t:'wall'}];
+let enemies=[{x:0,y:-90,t:'tower',hp:100},{x:-100,y:40,t:'mine',hp:70},{x:120,y:70,t:'mine',hp:70},{x:-170,y:-90,t:'tower',hp:100},{x:180,y:-70,t:'town',hp:150}],troops=[],damage=0,raidOver=false;
+let gold=2450,gems=18;
+function iso(px,py){return [W/2+px,H/2+py*0.72]}
+function poly(cx,cy,w,h,color){x.fillStyle=color;x.beginPath();x.moveTo(cx,cy-h/2);x.lineTo(cx+w/2,cy);x.lineTo(cx,cy+h/2);x.lineTo(cx-w/2,cy);x.closePath();x.fill();x.strokeStyle='#2d6828';x.lineWidth=2;x.stroke()}
+function roundRect(a,b,d,e,r,col){x.fillStyle=col;x.beginPath();x.roundRect(a,b,d,e,r);x.fill()}
+function drawTree(px,py,s=1){let p=iso(px,py);x.fillStyle='#735b31';x.fillRect(p[0]-3*s,p[1]-2*s,6*s,16*s);for(let i=0;i<3;i++){x.beginPath();x.fillStyle=i==1?'#55a83a':'#397e31';x.arc(p[0]+(i-1)*7*s,p[1]-10*s-i%2*5*s,12*s,0,7);x.fill()}}
+function drawBuilding(b){let p=iso(b.x,b.y);let cpx=p[0],cpy=p[1]; if(b.t==='wall'){poly(cpx,cpy,62,30,'#aaa58c');x.fillStyle='#77705b';x.fillRect(cpx-24,cpy-10,48,7);return}
+ if(b.t==='mine'){poly(cpx,cpy,78,48,'#8b6b43');roundRect(cpx-25,cpy-38,50,38,8,'#b77a3a');x.fillStyle='#7b4a27';x.fillRect(cpx-19,cpy-32,38,26);x.strokeStyle='#d69a55';x.lineWidth=5;for(let i=-12;i<=12;i+=8){x.beginPath();x.moveTo(cpx+i,cpy-31);x.lineTo(cpx+i-8,cpy-8);x.stroke()}return}
+ if(b.t==='tower'){poly(cpx,cpy,70,44,'#96917d');roundRect(cpx-24,cpy-56,48,50,6,'#9a9b91');for(let i=-18;i<=18;i+=18){roundRect(cpx+i-5,cpy-62,10,13,3,'#dedac4')}roundRect(cpx-12,cpy-75,24,22,4,'#766c5d');return}
+ if(b.t==='town'){poly(cpx,cpy,106,64,'#9e8e65');roundRect(cpx-36,cpy-72,72,68,8,'#d9c18b');x.fillStyle='#70472d';x.fillRect(cpx-28,cpy-60,56,48);x.fillStyle='#7e2d20';x.beginPath();x.moveTo(cpx-43,cpy-68);x.lineTo(cpx,cpy-98);x.lineTo(cpx+43,cpy-68);x.closePath();x.fill();roundRect(cpx-10,cpy-43,20,31,8,'#38281f')}
+}
+function ground(){x.fillStyle='#63aa45';x.fillRect(0,0,W,H); // subtle grass
+ x.fillStyle='#74c058';for(let i=0;i<180;i++){let r=(i*73)%W,y=(i*137)%H;x.fillRect(r,y,3,8)}
+ // isometric patches
+ for(let i=-12;i<13;i++)for(let j=-8;j<9;j++){let p=iso(i*55,j*55);poly(p[0],p[1],54,54,(i+j)%3?'#70b94e':'#69b448')}
+}
+function drawWalls(){for(let i=-4;i<=4;i++){drawBuilding({x:-300+i*55,y:-145,t:'wall'})}}
+function render(){ground();drawWalls();if(mode==='village'){for(let i=-2;i<=2;i++)drawTree(-380+i*40,-100+(i%2)*30,.8);for(let i=-3;i<=3;i++)drawTree(300+i*35,30+(i%2)*35,.75);buildings.forEach(drawBuilding);if(placing){let p=mouse?mouse:{x:W/2,y:H/2};drawGhost(p.x,p.y)}}else{let z=0,enemies.sort((a,b)=>a.y-b.y).for(const e of enemies)drawBuilding(e);troops.forEach(t=>{let p=iso(t.x,t.y);x.fillStyle=t.col;x.beginPath();x.arc(p[0],p[1]-12,10,0,7);x.fill();x.fillStyle='#4a2a1d';x.fillRect(p[0]-7,p[1]-5,14,16);x.fillStyle='#efb47c';x.beginPath();x.arc(p[0],p[1]-14,7,0,7);x.fill()});}
+ requestAnimationFrame(loop)}
+let mouse={x:W/2,y:H/2};c.addEventListener('mousemove',e=>{mouse={x:e.offsetX,y:e.offsetY}});
+function drawGhost(sx,sy){x.globalAlpha=.65;x.fillStyle='#ffe65a';poly(sx,sy,80,50,'#ffe65a');x.globalAlpha=1}
+function loop(){if(mode==='raid'&&!raidOver){troops.forEach(t=>{let target=enemies.filter(e=>e.hp>0).sort((a,b)=>Math.hypot(a.x-t.x,a.y-t.y)-Math.hypot(b.x-t.x,b.y-t.y))[0];if(target){let d=Math.hypot(target.x-t.x,target.y-t.y);if(d<35){target.hp-=.8;if(Math.random()<.05)damage=Math.min(100,damage+.25)}else{t.x+=(target.x-t.x)*.018;t.y+=(target.y-t.y)*.018}}});enemies.forEach(e=>{if(e.hp<=0)damage+=.001});let active=enemies.filter(e=>e.hp>0).length;damage=Math.max(damage,100*(1-active/enemies.length));document.getElementById('damage').textContent=Math.floor(damage)+'%';let stars=damage>=50?1:0;stars+=damage>=75?1:0;stars+=damage>=100?1:0;document.getElementById('stars').textContent='★ '.repeat(stars)+'☆ '.repeat(3-stars);if(damage>=100||troops.length===0&&damage>30)endRaid()}}render();
+const cards=[['Hut','🏠',120],['Cannon','🔭',220],['Archer tower','🏹',300]];
+function openBuild(){document.getElementById('modal').style.display='flex';let r=document.getElementById('buildrow');r.innerHTML='';cards.forEach((q,i)=>{let d=document.createElement('div');d.className='buildcard';d.innerHTML=`<i>${q[1]}</i><b>${q[0]}</b><span>${q[2]} gold</span>`;d.onclick=()=>chooseBuild(i);r.appendChild(d)})}
+function chooseBuild(i){if(gold<cards[i][2])return;document.getElementById('modal').style.display='none';placing={t:i===0?'mine':i===1?'wall':'tower'};document.getElementById('banner').style.display='block';selected=i}
+document.getElementById('buildBtn').onclick=openBuild;document.getElementById('shopBtn').onclick=openBuild;document.getElementById('mapBtn').onclick=()=>alert('Your clan map is secure. More realms arrive next season!');
+c.addEventListener('click',e=>{if(mode==='village'&&placing){let sx=e.offsetX-W/2,sy=(e.offsetY-H/2)/.72;buildings.push({x:sx,y:sy,t:placing.t});gold-=cards[selected][2];document.getElementById('gold').textContent=gold.toLocaleString();placing=null;document.getElementById('banner').style.display='none'}else if(mode==='raid'){deploy(e.offsetX,e.offsetY)}});
+function startRaid(){mode='raid';raidOver=false;troops=[];damage=0;enemies.forEach(e=>e.hp=e.t==='town'?150:e.t==='tower'?100:70);document.getElementById('villageHUD').style.display='none';document.getElementById('raidHUD').style.display='block';document.querySelectorAll('.troop').forEach((b,i)=>{b.disabled=false});document.querySelectorAll('#troops small').forEach((n,i)=>n.textContent=[8,4,5][i])}
+let counts=[8,4,5];document.getElementById('attack').onclick=startRaid;document.querySelectorAll('.troop').forEach(b=>b.onclick=e=>{e.stopPropagation();document.querySelectorAll('.troop').forEach(q=>q.classList.remove('sel'));b.classList.add('sel');selected=+b.dataset.i});
+function deploy(sx,sy){let i=selected>=0&&selected<3?selected:0;if(counts[i]<=0)return;counts[i]--;document.querySelector('#n'+i).textContent=counts[i];let px=sx-W/2,py=(sy-H/2)/.72;for(let k=0;k<(i===1?2:1);k++)troops.push({x:px+(k*18),y:py+(k%2*12),col:i===0?'#5ba2d5':i===1?'#7b4a2d':'#cf9a4f'})}
+function endRaid(){if(raidOver)return;raidOver=true;setTimeout(()=>{let stars=damage>=50?1:0+(damage>=75?1:0)+(damage>=100?1:0);let div=document.createElement('div');div.id='modal';div.style.display='flex';div.innerHTML=`<div class="endpanel"><h1>Raid complete!</h1><p style="font-size:38px">${'★'.repeat(stars)}${'☆'.repeat(3-stars)}</p><h2>${Math.floor(damage)}% destroyed</h2><button id="back">BACK HOME</button></div>`;document.getElementById('hud').appendChild(div);document.getElementById('back').onclick=()=>{div.remove();mode='village';counts=[8,4,5];document.getElementById('raidHUD').style.display='none';document.getElementById('villageHUD').style.display='block'}},300)}
+</script>
+</body>
+</html>
