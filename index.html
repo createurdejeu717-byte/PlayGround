@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#071116">
+  <title>AGENTIC WARS: CONQUEST — Glass Meridian</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js"}}
+  </script>
+  <script type="module" src="game.js"></script>
+</head>
+<body>
+  <main id="game-shell">
+    <canvas id="game-canvas" aria-label="3D battlefield"></canvas>
+    <div class="scanlines" aria-hidden="true"></div>
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">A</span><span>AGENTIC <b>WARS</b><i> / CONQUEST</i></span></div>
+      <div class="mission-code"><span class="live-dot"></span> FIELD OPERATION <b>09—M</b></div>
+      <button id="sound-toggle" class="icon-btn" aria-label="Toggle sound">♪ <span>SOUND</span></button>
+    </header>
+
+    <section class="mission-card glass">
+      <div class="eyebrow"><span class="eyebrow-line"></span> NEW FRONTIER / 03</div>
+      <h1>GLASS<br><em>MERIDIAN</em></h1>
+      <p class="mission-copy">A dead relay belt. Three signal towers. One machine that learned to hunt the signal.</p>
+      <div class="mission-divider"></div>
+      <div class="objective-title">MISSION OBJECTIVE <span>01—03</span></div>
+      <div class="objective-row"><span class="obj-index">01</span><span>Capture the <b>three relays</b></span><i class="obj-state" id="obj-relays">0 / 3</i></div>
+      <div class="objective-row"><span class="obj-index">02</span><span>Destroy the <b>Meridian Warden</b></span><i class="obj-state" id="obj-warden">LOCKED</i></div>
+      <div class="objective-row"><span class="obj-index">03</span><span>Reach the <b>extraction gate</b></span><i class="obj-state" id="obj-gate">LOCKED</i></div>
+      <div class="mission-footer"><span>THREAT LEVEL <b class="threat">SEVERE</b></span><span>SECTOR <b>GL—09</b></span></div>
+    </section>
+
+    <section class="status-panel glass" aria-label="Pilot status">
+      <div class="panel-label">PILOT STATUS <span>● LIVE</span></div>
+      <div class="health-line"><span>HULL</span><b id="health-value">100</b><span>%</span></div>
+      <div class="meter"><i id="health-meter"></i></div>
+      <div class="charge-line"><span>RELAY CHARGE</span><b id="charge-value">0%</b></div>
+      <div class="meter charge-meter"><i id="charge-meter"></i></div>
+      <div class="status-foot"><span>UNIT <b>V-01 / WISP</b></span><span>LINK <b id="link-status">STANDBY</b></span></div>
+    </section>
+
+    <section class="objective-callout glass" id="objective-callout">
+      <span class="callout-icon">⌖</span><div><small>ACTIVE OBJECTIVE</small><b id="objective-text">MOVE TO A RELAY</b></div><span class="callout-distance" id="objective-distance">— M</span>
+    </section>
+
+    <div class="event-toast" id="event-toast" aria-live="polite"></div>
+    <div class="reticle" id="reticle"><span></span></div>
+
+    <section class="bottom-hud">
+      <div class="radar glass">
+        <div class="radar-head"><span>TACTICAL RADAR</span><span>R 120M</span></div>
+        <canvas id="radar-canvas" width="144" height="144"></canvas>
+        <div class="radar-legend"><i class="legend-you"></i> YOU <i class="legend-node"></i> RELAY <i class="legend-enemy"></i> HOSTILE</div>
+      </div>
+      <div class="controls-hint glass">
+        <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>MOVE</span></div>
+        <div><kbd>MOUSE</kbd><span>AIM / FIRE</span></div>
+        <div><kbd>SHIFT</kbd><span>DASH</span></div>
+        <div><kbd>E</kbd><span>SIGNAL TETHER</span></div>
+      </div>
+      <div class="ability-card glass" id="tether-card">
+        <div class="ability-top"><span>FIELD TECH / 01</span><span class="ability-state" id="ability-state">READY</span></div>
+        <div class="ability-main"><div class="ability-key">E</div><div><b>GHOST LINK</b><small>REMOTE CAPTURE + BREAK WARDEN SHIELD</small></div></div>
+        <div class="ability-track"><i id="ability-meter"></i></div>
+        <div class="ability-note" id="ability-note">LINK TO THE NEAREST RELAY</div>
+      </div>
+    </section>
+
+    <div id="start-screen" class="screen-cover">
+      <div class="start-panel glass">
+        <div class="eyebrow"><span class="eyebrow-line"></span> AUTONOMOUS WARFARE / YEAR 2149</div>
+        <div class="start-mark">A<span>W</span></div>
+        <p class="start-kicker">THE FRONTIER ISN'T EMPTY.</p>
+        <h2>TAKE BACK<br><em>THE SIGNAL.</em></h2>
+        <p class="start-desc">Three relays have gone dark on the Glass Meridian. Link them, outsmart the Warden, and punch through before the belt collapses.</p>
+        <button id="start-button" class="primary-button">DEPLOY TO MERIDIAN <span>↗</span></button>
+        <div class="start-meta"><span>WASD MOVE</span><span>CLICK FIRE</span><span>E GHOST LINK</span></div>
+      </div>
+      <div class="screen-caption">A NEW OPERATION <span>—</span> A NEW KIND OF HUNT</div>
+    </div>
+
+    <div id="end-screen" class="screen-cover hidden">
+      <div class="start-panel glass end-panel">
+        <div class="eyebrow"><span class="eyebrow-line"></span> OPERATION REPORT</div>
+        <div class="end-stamp" id="end-stamp">MISSION COMPLETE</div>
+        <h2 id="end-title">SIGNAL<br><em>RESTORED.</em></h2>
+        <p class="start-desc" id="end-desc">The Meridian is yours again.</p>
+        <div class="result-stats"><span>TIME <b id="result-time">00:00</b></span><span>HOSTILES <b id="result-kills">0</b></span></div>
+        <button id="restart-button" class="primary-button">REDEPLOY <span>↻</span></button>
+      </div>
+      <div class="screen-caption">AGENTIC WARS <span>—</span> CONQUEST</div>
+    </div>
+
+    <div id="touch-controls" aria-label="Touch controls">
+      <div id="touch-stick" class="touch-stick"><div></div></div>
+      <button id="touch-link" class="touch-button">LINK</button>
+      <button id="touch-dash" class="touch-button dash-touch">DASH</button>
+      <button id="touch-fire" class="touch-fire">FIRE</button>
+    </div>
+    <div id="pause-badge" class="pause-badge hidden">PAUSED <span>PRESS P TO RESUME</span></div>
+    <div class="vignette" aria-hidden="true"></div>
+  </main>
+</body>
+</html>
